@@ -32,3 +32,9 @@ No cross-platform files leak between KNULLI/ROCKNIX packages; AArch64 and Sys re
 
 ## Release target
 Continue the current muOS release line while KNULLI/ROCKNIX and Rt:Stream advance independently under the same Core repository. Do not promote experimental platform support without its own qualification.
+
+## Evening integration evidence — 2026-11-28
+
+- Verified [CI run #46128228394](https://github.com/SilverCrow2323/dolphin-rt-core/actions/runs/46128228394) on commit `266f357`; all seven jobs passed.
+- Coverage included KNULLI/ROCKNIX LÖVE screen smoke tests and screenshot-pack generation, Rt:Stream PC portal lint/tests on Python 3.10 and 3.12, KNULLI/ROCKNIX package dry-runs with matching Sys trees, repository tooling, AArch64 ELF validation, muOS generation/registration/runtime contracts, reduced-motion navigation, and DEB packaging.
+- This validates host-side UI/package contracts only. It does not certify physical RG35XX H boot, KNULLI/ROCKNIX device behavior, Wi-Fi/LAN pairing or end-to-end Rt:Stream streaming.
