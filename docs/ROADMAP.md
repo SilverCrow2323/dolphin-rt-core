@@ -43,3 +43,10 @@ Continue the current muOS release line while KNULLI/ROCKNIX and Rt:Stream advanc
 
 - Workflow evidence: https://github.com/SilverCrow2323/dolphin-rt-core/actions/runs/46180068201.
 - The Andromeda, portal Python 3.10/3.12, repository-tooling, ports dry-run, LÖVE UI smoke and portal-package jobs passed. Rt:Stream remains part of the Core integration boundary; no physical handheld test is inferred from this workflow.
+
+
+## Rt:Stream destructive SFTP confirmation gate — 2026-11-29
+
+- [x] Add a regression proving that remote ROM deletion without an explicit confirmation is rejected before any SFTP command is sent.
+- [x] Add a confirmed-path regression proving that deletion uses the confined canonical ROM path and the quoted SFTP command.
+- This is host-side mocked integration coverage; no real SFTP server, handheld, remote ROM library or Rt:Stream UI session was exercised.
