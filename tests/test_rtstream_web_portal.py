@@ -22,6 +22,8 @@ class WebPortalTests(unittest.TestCase):
         cls.css = (WEB / "app.css").read_text(encoding="utf-8")
         cls.ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         fake_core = types.ModuleType("spdw_stream_core")
+        # Match the production core API used by delete and transfer actions.
+        fake_core.load_config = lambda: {}
         fake_profiles = types.ModuleType("profiles")
         with patch.dict(sys.modules, {"spdw_stream_core": fake_core, "profiles": fake_profiles}):
             spec = importlib.util.spec_from_file_location("rtstream_web_portal_tested", APP / "web_portal.py")
