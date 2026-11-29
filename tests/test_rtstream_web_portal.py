@@ -220,6 +220,34 @@ class WebPortalTests(unittest.TestCase):
         self.assertEqual(file_row["size"], 12345)
         self.assertEqual(file_row["type"], "file")
 
+    def test_sftp_delete_requires_explicit_confirmation_before_remote_io(self):
+        cfg = {"device": {"rom_path": "/mnt/roms"}}
+        with patch.object(self.portal.core, "load_config", return_value=cfg):
+            with patch.object(self.portal, "sftp_command") as run:
+                with self.assertRaisesRegex(ValueError, "explicit confirmation"):
+                    self.portal.action({
+                        "action": "sftp-delete",
+                        "remote": "/mnt/roms/Game.iso",
+                    })
+        run.assert_not_called()
+
+    def test_sftp_delete_uses_confined_canonical_path_after_confirmation(self):
+        cfg = {"device": {"rom_path": "/mnt/roms"}}
+        with patch.object(self.portal.core, "load_config", return_value=cfg):
+            with patch.object(self.portal, "_validate_remote_rom", return_value="/mnt/roms/Game.iso"):
+                with patch.object(
+                    self.portal, "confined_remote_file",
+                    return_value=("/mnt/roms", "/mnt/roms/Game.iso", {"type": "file"}),
+                ):
+                    with patch.object(self.portal, "sftp_command", return_value="") as run:
+                        result = self.portal.action({
+                            "action": "sftp-delete",
+                            "remote": "/mnt/roms/Game.iso",
+                            "confirm": True,
+                        })
+        self.assertEqual(result, {"deleted": "/mnt/roms/Game.iso"})
+        run.assert_called_once_with(cfg, ['rm "/mnt/roms/Game.iso"'])
+
     def test_ui_has_all_core_sections(self):
         for section in ("overview", "library", "device", "streaming", "system"):
             self.assertIn('id="' + section + '"', self.html)
