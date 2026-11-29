@@ -50,3 +50,10 @@ Continue the current muOS release line while KNULLI/ROCKNIX and Rt:Stream advanc
 - [x] Add a regression proving that remote ROM deletion without an explicit confirmation is rejected before any SFTP command is sent.
 - [x] Add a confirmed-path regression proving that deletion uses the confined canonical ROM path and the quoted SFTP command.
 - This is host-side mocked integration coverage; no real SFTP server, handheld, remote ROM library or Rt:Stream UI session was exercised.
+
+## Rt:Stream SFTP regression harness correction — 2026-11-29
+
+- [x] Align the isolated spdw_stream_core test double with the production load_config() interface so the action-level SFTP tests reach the actual delete-confirmation logic instead of failing during mock setup.
+- [x] Keep both safety contracts executable: deletion without explicit confirmation sends no SFTP command; confirmed deletion uses the confined canonical path.
+- Evidence: [CI run #46280181384](https://github.com/SilverCrow2323/dolphin-rt-core/actions/runs/46280181384) passed all seven jobs, including Rt:Stream tests on Python 3.10 and 3.12, KNULLI/ROCKNIX UI/package checks and DEB packaging.
+- The SFTP tests use mocks. No physical handheld, live SFTP server, remote library or streaming session was exercised.
