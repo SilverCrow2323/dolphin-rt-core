@@ -18,7 +18,7 @@ import struct
 import subprocess
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -229,23 +229,39 @@ def build_release_snippet(gallery_url: str, raw_base: str | None, records: list[
     return "\n".join(lines).rstrip() + "\n"
 
 
+def _has_symlink_component(path: Path) -> bool:
+    absolute = path.absolute()
+    return any(component.is_symlink() for component in reversed((absolute, *absolute.parents)))
+
+
 def previous_generated_paths(out_dir: Path) -> list[Path]:
+    if _has_symlink_component(out_dir):
+        return []
     manifest_path = out_dir / "manifest.json"
-    if not manifest_path.is_file():
+    if manifest_path.is_symlink() or not manifest_path.is_file():
         return []
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return []
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("images", []), list):
         return []
     paths = []
     for item in manifest.get("images", []):
-        rel = item.get("path")
-        if not isinstance(rel, str):
+        if not isinstance(item, dict):
             continue
-        candidate = (out_dir / rel).resolve()
-        try:
-            candidate.relative_to(out_dir.resolve())
-        except ValueError:
+        rel = item.get("path")
+        if not isinstance(rel, str) or not rel or "\\" in rel or ":" in rel:
+            continue
+        relative = PurePosixPath(rel)
+        if (
+            relative.is_absolute()
+            or relative.as_posix() != rel
+            or any(part in {"", ".", ".."} for part in rel.split("/"))
+        ):
+            continue
+        candidate = out_dir.joinpath(*relative.parts)
+        if _has_symlink_component(candidate) or not candidate.is_file():
             continue
         paths.append(candidate)
     return paths
@@ -292,6 +308,8 @@ def main(argv: list[str] | None = None) -> int:
         out_dir = Path(args.out_dir).expanduser() if args.out_dir else ROOT / "screenshots" / "releases" / default_name
         if not out_dir.is_absolute():
             out_dir = ROOT / out_dir
+        if _has_symlink_component(out_dir):
+            raise ValueError("Output directory path must not contain symlink components.")
         out_dir = out_dir.resolve()
 
         capture_host = "existing X11 display" if os.environ.get("DISPLAY") else "Xvfb (headless virtual display)"
