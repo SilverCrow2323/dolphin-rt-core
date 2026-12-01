@@ -57,3 +57,10 @@ Continue the current muOS release line while KNULLI/ROCKNIX and Rt:Stream advanc
 - [x] Keep both safety contracts executable: deletion without explicit confirmation sends no SFTP command; confirmed deletion uses the confined canonical path.
 - Evidence: [CI run #46280181384](https://github.com/SilverCrow2323/dolphin-rt-core/actions/runs/46280181384) passed all seven jobs, including Rt:Stream tests on Python 3.10 and 3.12, KNULLI/ROCKNIX UI/package checks and DEB packaging.
 - The SFTP tests use mocks. No physical handheld, live SFTP server, remote library or streaming session was exercised.
+
+## 2026-12-01 — screenshot pack cleanup integrity
+
+- [x] Refuse screenshot output paths containing symlink components before resolving the capture destination.
+- [x] Ignore symlinked manifests, symlinked image entries and non-canonical relative paths during prior-generated-image cleanup.
+- [x] Add host regressions for a symlinked image target inside the output root, a symlinked manifest/root and ambiguous relative paths.
+- [ ] Re-run the full Rt:UI capture pipeline and inspect images for private ROM names, local paths and network details before publishing; no new capture or physical-device evidence is claimed here.
