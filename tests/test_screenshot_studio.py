@@ -65,5 +65,57 @@ class ScreenshotStudioTests(unittest.TestCase):
         self.assertIn("https://example.invalid/screens/640x480/library.png", notes)
 
 
+
+    def test_manifest_cleanup_ignores_symlinked_image_even_inside_output_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "captures"
+            root.mkdir()
+            owned = root / "user-owned.png"
+            owned.write_bytes(b"keep")
+            alias = root / "generated.png"
+            try:
+                alias.symlink_to(owned)
+            except (OSError, NotImplementedError):
+                self.skipTest("file symlinks are not supported on this runner")
+            (root / "manifest.json").write_text(
+                json.dumps({"images": [{"path": "generated.png"}]}), encoding="utf-8"
+            )
+            self.assertEqual(studio.previous_generated_paths(root), [])
+
+    def test_manifest_cleanup_ignores_symlinked_manifest_and_output_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "captures"
+            root.mkdir()
+            image = root / "library.png"
+            image.write_bytes(b"image")
+            external = base / "manifest.json"
+            external.write_text(json.dumps({"images": [{"path": "library.png"}]}), encoding="utf-8")
+            try:
+                (root / "manifest.json").symlink_to(external)
+            except (OSError, NotImplementedError):
+                self.skipTest("file symlinks are not supported on this runner")
+            self.assertEqual(studio.previous_generated_paths(root), [])
+            alias = base / "captures-alias"
+            try:
+                alias.symlink_to(root, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are not supported on this runner")
+            self.assertEqual(studio.previous_generated_paths(alias), [])
+
+    def test_manifest_cleanup_rejects_noncanonical_relative_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "captures"
+            root.mkdir()
+            (root / "library.png").write_bytes(b"image")
+            (root / "manifest.json").write_text(
+                json.dumps({"images": [
+                    {"path": "library.png"},
+                    {"path": "./library.png"},
+                    {"path": "nested\\\\library.png"},
+                ]}), encoding="utf-8",
+            )
+            self.assertEqual(studio.previous_generated_paths(root), [root / "library.png"])
+
 if __name__ == "__main__":
     unittest.main()

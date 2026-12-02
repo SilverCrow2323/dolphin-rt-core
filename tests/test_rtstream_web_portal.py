@@ -22,6 +22,8 @@ class WebPortalTests(unittest.TestCase):
         cls.css = (WEB / "app.css").read_text(encoding="utf-8")
         cls.ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         fake_core = types.ModuleType("spdw_stream_core")
+        # Match the production core API used by delete and transfer actions.
+        fake_core.load_config = lambda: {}
         fake_profiles = types.ModuleType("profiles")
         with patch.dict(sys.modules, {"spdw_stream_core": fake_core, "profiles": fake_profiles}):
             spec = importlib.util.spec_from_file_location("rtstream_web_portal_tested", APP / "web_portal.py")
@@ -220,6 +222,34 @@ class WebPortalTests(unittest.TestCase):
         self.assertEqual(file_row["size"], 12345)
         self.assertEqual(file_row["type"], "file")
 
+    def test_sftp_delete_requires_explicit_confirmation_before_remote_io(self):
+        cfg = {"device": {"rom_path": "/mnt/roms"}}
+        with patch.object(self.portal.core, "load_config", return_value=cfg):
+            with patch.object(self.portal, "sftp_command") as run:
+                with self.assertRaisesRegex(ValueError, "explicit confirmation"):
+                    self.portal.action({
+                        "action": "sftp-delete",
+                        "remote": "/mnt/roms/Game.iso",
+                    })
+        run.assert_not_called()
+
+    def test_sftp_delete_uses_confined_canonical_path_after_confirmation(self):
+        cfg = {"device": {"rom_path": "/mnt/roms"}}
+        with patch.object(self.portal.core, "load_config", return_value=cfg):
+            with patch.object(self.portal, "_validate_remote_rom", return_value="/mnt/roms/Game.iso"):
+                with patch.object(
+                    self.portal, "confined_remote_file",
+                    return_value=("/mnt/roms", "/mnt/roms/Game.iso", {"type": "file"}),
+                ):
+                    with patch.object(self.portal, "sftp_command", return_value="") as run:
+                        result = self.portal.action({
+                            "action": "sftp-delete",
+                            "remote": "/mnt/roms/Game.iso",
+                            "confirm": True,
+                        })
+        self.assertEqual(result, {"deleted": "/mnt/roms/Game.iso"})
+        run.assert_called_once_with(cfg, ['rm "/mnt/roms/Game.iso"'])
+
     def test_ui_has_all_core_sections(self):
         for section in ("overview", "library", "device", "streaming", "system"):
             self.assertIn('id="' + section + '"', self.html)
@@ -244,6 +274,32 @@ class WebPortalTests(unittest.TestCase):
 
     def test_static_routes_are_allowlisted(self):
         self.assertIn('path not in ("/", "/app.css", "/app.js")', self.backend)
+
+
+    def test_remote_paths_and_sftp_quoting_reject_all_unicode_control_characters(self):
+        for control in (chr(9), chr(27), chr(0x85), chr(0x202e), chr(0x200b), chr(0xd800)):
+            value = "/mnt/roms/Game" + control + ".iso"
+            with self.subTest(control=repr(control)):
+                with self.assertRaises(ValueError):
+                    self.portal.remote_path(value)
+                with self.assertRaises(ValueError):
+                    self.portal.quote_path(value)
+
+
+    def test_remote_path_rejects_trimmed_and_non_nfc_aliases(self):
+        for value in ("/mnt/roms/Game.iso ", " /mnt/roms/Game.iso", "/mnt/roms/e\\u0301.iso"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.portal.remote_path(value)
+
+    def test_remote_path_enforces_byte_component_and_depth_budgets(self):
+        self.assertEqual(self.portal.remote_path("/" + "a" * 255), "/" + "a" * 255)
+        for value in (
+            "/" + "a" * 256,
+            "/" + "/".join(["x"] * 65),
+            "/" + "/".join(["x" * 16] * 64),
+        ):
+            with self.subTest(length=len(value)), self.assertRaises(ValueError):
+                self.portal.remote_path(value)
 
 if __name__ == "__main__":
     unittest.main()
