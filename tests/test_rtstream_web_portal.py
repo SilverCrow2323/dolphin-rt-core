@@ -286,5 +286,20 @@ class WebPortalTests(unittest.TestCase):
                     self.portal.quote_path(value)
 
 
+    def test_remote_path_rejects_trimmed_and_non_nfc_aliases(self):
+        for value in ("/mnt/roms/Game.iso ", " /mnt/roms/Game.iso", "/mnt/roms/e\\u0301.iso"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.portal.remote_path(value)
+
+    def test_remote_path_enforces_byte_component_and_depth_budgets(self):
+        self.assertEqual(self.portal.remote_path("/" + "a" * 255), "/" + "a" * 255)
+        for value in (
+            "/" + "a" * 256,
+            "/" + "/".join(["x"] * 65),
+            "/" + "/".join(["x" * 16] * 64),
+        ):
+            with self.subTest(length=len(value)), self.assertRaises(ValueError):
+                self.portal.remote_path(value)
+
 if __name__ == "__main__":
     unittest.main()
