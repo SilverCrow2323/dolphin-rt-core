@@ -64,3 +64,11 @@ Continue the current muOS release line while KNULLI/ROCKNIX and Rt:Stream advanc
 - [x] Ignore symlinked manifests, symlinked image entries and non-canonical relative paths during prior-generated-image cleanup.
 - [x] Add host regressions for a symlinked image target inside the output root, a symlinked manifest/root and ambiguous relative paths.
 - [ ] Re-run the full Rt:UI capture pipeline and inspect images for private ROM names, local paths and network details before publishing; no new capture or physical-device evidence is claimed here.
+
+
+## 2026-12-02 — bounded Rt:Stream remote path contract
+
+- [x] Reject leading/trailing whitespace and non-NFC remote path spellings instead of silently rewriting caller input.
+- [x] Bound absolute SFTP paths to 1,024 UTF-8 bytes, 64 components and 255 bytes per component before remote operations.
+- [x] Add host regressions for Unicode normalization, whitespace aliases and all three path budgets.
+- [ ] Exercise the policy against a live OpenSSH SFTP server and a physical muOS client; mocked SFTP tests do not prove network or device behavior.
