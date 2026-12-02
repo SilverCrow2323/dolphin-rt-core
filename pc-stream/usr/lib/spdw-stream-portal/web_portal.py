@@ -41,6 +41,9 @@ CACHE_ROOT = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "s
 COMPAT_CACHE = CACHE_ROOT / "games_data.json"
 ALLOWED_ASPECTS = {"auto", "4:3", "16:9", "stretch"}
 ALLOWED_DISPLAY_MODES = {"", "640x480", "800x600", "1024x768", "1280x960", "1600x1200"}
+MAX_REMOTE_PATH_BYTES = 1024
+MAX_REMOTE_PATH_COMPONENTS = 64
+MAX_REMOTE_PATH_COMPONENT_BYTES = 255
 
 
 def local_host_allowed(value):
@@ -75,14 +78,24 @@ def _contains_unsafe_control(value):
 
 
 def remote_path(value):
-    value = str(value or "")
-    if _contains_unsafe_control(value):
+    if not isinstance(value, str) or _contains_unsafe_control(value):
         raise ValueError("Invalid remote path.")
-    value = value.strip()
+    if value != value.strip() or value != unicodedata.normalize("NFC", value):
+        raise ValueError("Remote paths must use trimmed, NFC-normalized text.")
+    try:
+        path_bytes = len(value.encode("utf-8"))
+        components = [part for part in value.split("/") if part]
+        component_bytes = [len(part.encode("utf-8")) for part in components]
+    except UnicodeEncodeError as exc:
+        raise ValueError("Remote path must be valid UTF-8.") from exc
+    if path_bytes > MAX_REMOTE_PATH_BYTES:
+        raise ValueError("Remote path exceeds the 1024-byte limit.")
+    if len(components) > MAX_REMOTE_PATH_COMPONENTS:
+        raise ValueError("Remote path exceeds the 64-component limit.")
+    if any(size > MAX_REMOTE_PATH_COMPONENT_BYTES for size in component_bytes):
+        raise ValueError("Remote path component exceeds the 255-byte limit.")
     if not value.startswith("/") or any(part in (".", "..") for part in value.split("/")):
         raise ValueError("Remote paths must be absolute and cannot contain dot segments.")
-    if _contains_unsafe_control(value):
-        raise ValueError("Invalid remote path.")
     return posixpath.normpath(value)
 
 
