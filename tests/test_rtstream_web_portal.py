@@ -275,5 +275,15 @@ class WebPortalTests(unittest.TestCase):
     def test_static_routes_are_allowlisted(self):
         self.assertIn('path not in ("/", "/app.css", "/app.js")', self.backend)
 
+
+    def test_remote_paths_and_sftp_quoting_reject_all_unicode_control_characters(self):
+        for control in ("\\t", "\\x1b", "\\u202e", "\\u200b"):
+            value = "/mnt/roms/Game" + control + ".iso"
+            with self.subTest(control=repr(control)):
+                with self.assertRaises(ValueError):
+                    self.portal.remote_path(value)
+                with self.assertRaises(ValueError):
+                    self.portal.quote_path(value)
+
 if __name__ == "__main__":
     unittest.main()
