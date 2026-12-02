@@ -19,6 +19,7 @@ import threading
 import time
 import urllib.request
 import uuid
+import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -67,6 +68,10 @@ def local_origin_allowed(value):
         and parsed.query == ""
         and parsed.fragment == ""
     )
+
+
+def _contains_unsafe_control(value):
+    return any(unicodedata.category(character) in {"Cc", "Cf", "Cs"} for character in value)
 
 
 def remote_path(value):
