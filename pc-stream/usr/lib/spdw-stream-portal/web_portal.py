@@ -75,10 +75,13 @@ def _contains_unsafe_control(value):
 
 
 def remote_path(value):
-    value = str(value or "").strip()
+    value = str(value or "")
+    if _contains_unsafe_control(value):
+        raise ValueError("Invalid remote path.")
+    value = value.strip()
     if not value.startswith("/") or any(part in (".", "..") for part in value.split("/")):
         raise ValueError("Remote paths must be absolute and cannot contain dot segments.")
-    if any(c in value for c in "\r\n\x00"):
+    if _contains_unsafe_control(value):
         raise ValueError("Invalid remote path.")
     return posixpath.normpath(value)
 
@@ -108,7 +111,7 @@ def sftp_target(d):
 
 def quote_path(value):
     value = str(value)
-    if any(c in value for c in "\r\n\x00"):
+    if _contains_unsafe_control(value):
         raise ValueError("Invalid path.")
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
